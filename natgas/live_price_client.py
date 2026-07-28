@@ -14,7 +14,7 @@ import os
 import requests
 
 OILPRICE_API_KEY = os.environ.get("OILPRICE_API_KEY", "")
-OILPRICE_URL = "https://api.oilpriceapi.com/v1/prices/latest"
+OILPRICE_URL = "https://api.oilpriceapi.com/v1/prices/NATURAL_GAS_USD"
 
 
 def fetch_live_price():
@@ -27,8 +27,7 @@ def fetch_live_price():
         raise RuntimeError("Set the OILPRICE_API_KEY environment variable first.")
 
     headers = {"Authorization": f"Bearer {OILPRICE_API_KEY}"}
-    params = {"commodity": "NATURAL_GAS_USD"}
-    resp = requests.get(OILPRICE_URL, headers=headers, params=params, timeout=15)
+    resp = requests.get(OILPRICE_URL, headers=headers, timeout=15)
     resp.raise_for_status()
     payload = resp.json()["data"]
 

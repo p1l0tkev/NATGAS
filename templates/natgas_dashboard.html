@@ -51,13 +51,6 @@
   </div>
   {% endif %}
 
-  {% if price_history %}
-  <div style="margin-top:24px;">
-    <strong>Henry Hub spot price — historical trend</strong>
-    <canvas id="priceChart" height="90"></canvas>
-  </div>
-  {% endif %}
-
   {% if data %}
   <div class="bias-box bias-{{ data.bias }}">
     <div class="bias-label">{{ data.bias }}</div>
@@ -121,37 +114,5 @@
     standalone trade trigger. The bias-vs-price table only started tracking
     from when this dashboard first went live — it has no retroactive history.
   </div>
-
-  {% if price_history %}
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
-  <script>
-    const priceData = {{ price_history | tojson }};
-    const ctx = document.getElementById('priceChart').getContext('2d');
-    new Chart(ctx, {
-      type: 'line',
-      data: {
-        labels: priceData.map(p => p.period),
-        datasets: [{
-          label: 'Henry Hub spot ($/MMBtu)',
-          data: priceData.map(p => p.price),
-          borderColor: '#6cb4f0',
-          backgroundColor: 'rgba(108,180,240,0.1)',
-          borderWidth: 1.5,
-          pointRadius: 0,
-          fill: true,
-          tension: 0.15
-        }]
-      },
-      options: {
-        responsive: true,
-        plugins: { legend: { display: false } },
-        scales: {
-          x: { ticks: { color: '#888', maxTicksLimit: 8 }, grid: { color: '#2a2d34' } },
-          y: { ticks: { color: '#888' }, grid: { color: '#2a2d34' } }
-        }
-      }
-    });
-  </script>
-  {% endif %}
 </body>
 </html>
