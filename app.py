@@ -5,16 +5,19 @@ from datetime import datetime, timezone
 from flask import Flask, request, render_template, g
 from natgas.scoring import get_fundamental_bias
 from natgas.price_client import fetch_price_history
+from natgas.live_price_client import fetch_live_price
 from natgas.history import record_bias_if_new, get_comparison_table
 
 app = Flask(__name__)
 
 # How long cached results stay valid before re-fetching. Storage reports
 # only update weekly and weather roughly daily, so there's no need to hit
-# those APIs on every page view. Price updates daily, so its cache is
-# shorter.
+# those APIs on every page view. The historical price chart updates daily.
+# The live price headline refreshes more often, but still cached briefly
+# to respect the free-tier API's request limits.
 FUNDAMENTALS_CACHE_HOURS = 6
 PRICE_CACHE_HOURS = 3
+LIVE_PRICE_CACHE_MINUTES = 20
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "natgas.db")
 
@@ -47,6 +50,15 @@ def init_db():
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS price_cache (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            fetched_at TEXT NOT NULL,
+            data_json TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS live_price_cache (
             id INTEGER PRIMARY KEY CHECK (id = 1),
             fetched_at TEXT NOT NULL,
             data_json TEXT NOT NULL
@@ -114,18 +126,24 @@ def natgas_dashboard():
     price_history, price_error = _cached_or_fetch(
         db, "price_cache", lambda: fetch_price_history(days_back=180), PRICE_CACHE_HOURS, force_refresh
     )
+    live_price, live_price_error = _cached_or_fetch(
+        db, "live_price_cache", fetch_live_price, LIVE_PRICE_CACHE_MINUTES / 60, force_refresh
+    )
 
     if bias_data is not None:
         record_bias_if_new(db, bias_data)
 
     comparison_table = get_comparison_table(db, price_history) if price_history else []
 
-    error = bias_error or price_error
+    # Surface the first error found; a live-price hiccup shouldn't hide a
+    # more important fundamentals error, but still shows something.
+    error = bias_error or price_error or live_price_error
 
     return render_template(
         "natgas_dashboard.html",
         data=bias_data,
         price_history=price_history,
+        live_price=live_price,
         comparison_table=comparison_table,
         error=error,
     )

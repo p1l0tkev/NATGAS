@@ -59,14 +59,23 @@ error, check it the same way you checked the storage region code:
 3. If the id differs from `RNGWHHD`, update `SERIES_ID` at the top of
    `natgas/price_client.py` to match, then redeploy.
 
-### Step 4: Set the environment variable on Render
+### Step 4: Get a free OilPriceAPI key (for the live-ish price headline)
+Sign up at https://www.oilpriceapi.com for a free-tier key (no credit
+card required for the free tier). This powers the "live" price shown at
+the top of the page, typically delayed by around 15 minutes rather than
+end-of-day like EIA's data. Free-tier request limits are modest, so this
+is cached for 20 minutes on the app's side - check your OilPriceAPI
+account dashboard for your exact current limit if you're visiting the
+page very frequently.
+
+### Step 5: Set the environment variables on Render
 In your Render dashboard, under your web service's Environment tab, add:
-- Key: `EIA_API_KEY`
-- Value: (the key from step 1)
+- Key: `EIA_API_KEY` — Value: (the key from step 1)
+- Key: `OILPRICE_API_KEY` — Value: (the key from step 4)
 
 (NOAA's degree-day data needs no key - it's a public text report.)
 
-### Step 5: Deploy
+### Step 6: Deploy
 This is already wired into `app.py` as the homepage. Upload this updated
 code to your GitHub repo (delete the old files there and re-upload, or use
 git commands if you're comfortable with them) - Render will auto-redeploy
