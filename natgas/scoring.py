@@ -10,43 +10,52 @@ fitting noise. This gives you a clear, inspectable "why" behind the bias
 instead, which you can sanity-check against your own market knowledge and
 adjust the thresholds for over time as you see how it performs.
 
-Scoring logic (each factor contributes -1, 0, or +1 to a total score):
-    Storage vs 5-year average:
+Scoring logic:
+    Storage vs 5-year average (weight 1.0):
         more than 100 Bcf ABOVE average -> bearish (-1)  [oversupplied]
         more than 100 Bcf BELOW average -> bullish (+1)  [undersupplied]
         otherwise -> neutral (0)
 
-    Heating degree days vs normal, THIS week (winter demand proxy):
+    Heating degree days vs normal, THIS week (weight 1.0 - direct demand,
+    a large share of US heating burns gas directly):
         significantly above normal (colder) -> bullish (+1)
         significantly below normal (warmer) -> bearish (-1)
         otherwise -> neutral (0)
 
-    Cooling degree days vs normal, THIS week (summer demand proxy):
-        significantly above normal (hotter) -> bullish (+1)
-        significantly below normal (cooler) -> bearish (-1)
+    Cooling degree days vs normal, THIS week (weight 0.5 - indirect demand
+    only, via electricity generation. Hotter weather raises AC-driven
+    power demand, and gas is the largest US electricity fuel source, but
+    this link is noisier than heating: how much of that marginal power
+    comes from gas varies by region/season, and summer is also when solar
+    generation is highest, which can offset some of the extra demand):
+        significantly above normal (hotter) -> bullish (+0.5)
+        significantly below normal (cooler) -> bearish (-0.5)
         otherwise -> neutral (0)
 
-    Heating degree days vs normal, NEXT week forecast (gas-weighted):
+    Heating degree days vs normal, NEXT week forecast (weight 1.0, same
+    reasoning as this week's HDD):
         forecast significantly above normal (colder coming) -> bullish (+1)
         forecast significantly below normal (warmer coming) -> bearish (-1)
         otherwise -> neutral (0)
 
-    Cooling degree days vs normal, NEXT week forecast:
-        forecast significantly above normal (hotter coming) -> bullish (+1)
-        forecast significantly below normal (cooler coming) -> bearish (-1)
+    Cooling degree days vs normal, NEXT week forecast (weight 0.5, same
+    reasoning as this week's CDD):
+        forecast significantly above normal (hotter coming) -> bullish (+0.5)
+        forecast significantly below normal (cooler coming) -> bearish (-0.5)
         otherwise -> neutral (0)
 
-Total score ranges from -5 to +5 (5 factors).
-Total score of +3 or more -> BULLISH bias
-Total score of -3 or less -> BEARISH bias
+Maximum possible score is +4.0 (1 + 1 + 0.5 + 1 + 0.5), minimum -4.0.
+Total score of +2.5 or more -> BULLISH bias
+Total score of -2.5 or less -> BEARISH bias
 Otherwise -> NEUTRAL / mixed
 """
 from natgas import eia_client, weather_client
 
 STORAGE_THRESHOLD_BCF = 100
 DEGREE_DAY_THRESHOLD = 15  # deviation from normal, in degree-days for the week
-BULLISH_SCORE_THRESHOLD = 3
-BEARISH_SCORE_THRESHOLD = -3
+CDD_WEIGHT = 0.5  # cooling degree days count for half a heating degree day's weight
+BULLISH_SCORE_THRESHOLD = 2.5
+BEARISH_SCORE_THRESHOLD = -2.5
 
 
 def _storage_score(storage):
@@ -72,9 +81,9 @@ def _hdd_score(hdd, label="this week"):
 def _cdd_score(cdd, label="this week"):
     dev = cdd["week_dev_from_normal"]
     if dev > DEGREE_DAY_THRESHOLD:
-        return 1, f"Cooling degree days ({label}) {dev:+d} vs normal (hotter than normal) -> bullish"
+        return CDD_WEIGHT, f"Cooling degree days ({label}) {dev:+d} vs normal (hotter than normal, raises electricity demand for AC - gas is the largest US power-generation fuel, though this link is weaker/noisier than direct heating demand) -> mildly bullish"
     elif dev < -DEGREE_DAY_THRESHOLD:
-        return -1, f"Cooling degree days ({label}) {dev:+d} vs normal (cooler than normal) -> bearish"
+        return -CDD_WEIGHT, f"Cooling degree days ({label}) {dev:+d} vs normal (cooler than normal, lowers electricity demand for AC) -> mildly bearish"
     else:
         return 0, f"Cooling degree days ({label}) {dev:+d} vs normal -> neutral"
 
@@ -85,7 +94,7 @@ def get_fundamental_bias():
     and returns a full summary dict:
         {
             "bias": "BULLISH" | "BEARISH" | "NEUTRAL",
-            "score": int,
+            "score": float,  # e.g. -4.0 to +4.0, in 0.5 increments due to CDD weighting
             "reasons": [str, ...],
             "storage": {...},
             "hdd": {...},

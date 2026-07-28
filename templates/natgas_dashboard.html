@@ -62,7 +62,7 @@
   {% if data %}
   <div class="bias-box bias-{{ data.bias }}">
     <div class="bias-label">{{ data.bias }}</div>
-    <div class="score">Score: {{ data.score }} (range -5 to +5)</div>
+    <div class="score">Score: {{ "%.1f"|format(data.score) }} (range -4.0 to +4.0)</div>
   </div>
 
   <table>
@@ -93,6 +93,7 @@
         {% else %}<span class="text-NEUTRAL">About normal</span>
         {% endif %}
         <span style="color:#666; font-size:12px;">({{ cdd_dev|abs }} degree-days {{ "above" if cdd_dev > 0 else "below" }} normal)</span>
+        <div style="color:#666; font-size:12px; margin-top:2px;">Counts for half weight — heat → more AC → more electricity → gas is the top US power fuel, but that chain is weaker/noisier than direct gas heating</div>
       </td>
     </tr>
 
@@ -117,6 +118,7 @@
         {% else %}<span class="text-NEUTRAL">About normal expected</span>
         {% endif %}
         <span style="color:#666; font-size:12px;">({{ cdd_f_dev|abs }} degree-days {{ "above" if cdd_f_dev > 0 else "below" }} normal)</span>
+        <div style="color:#666; font-size:12px; margin-top:2px;">Counts for half weight — same indirect electricity-demand reasoning as this week's cooling row</div>
       </td>
     </tr>
   </table>
