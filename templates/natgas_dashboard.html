@@ -62,7 +62,7 @@
   {% if data %}
   <div class="bias-box bias-{{ data.bias }}">
     <div class="bias-label">{{ data.bias }}</div>
-    <div class="score">Score: {{ data.score }} (range -3 to +3)</div>
+    <div class="score">Score: {{ data.score }} (range -5 to +5)</div>
   </div>
 
   <table>
@@ -73,6 +73,8 @@
     <tr><td>Storage vs 5-year average</td><td>{{ data.storage.level_vs_5yr_avg_bcf }} Bcf</td></tr>
     <tr><td>Heating degree days (this week)</td><td>{{ data.hdd.week_total }} (dev from normal: {{ data.hdd.week_dev_from_normal }})</td></tr>
     <tr><td>Cooling degree days (this week)</td><td>{{ data.cdd.week_total }} (dev from normal: {{ data.cdd.week_dev_from_normal }})</td></tr>
+    <tr><td>Heating degree days (next week forecast)</td><td>{{ data.hdd_forecast.week_total }} (dev from normal: {{ data.hdd_forecast.week_dev_from_normal }})</td></tr>
+    <tr><td>Cooling degree days (next week forecast)</td><td>{{ data.cdd_forecast.week_total }} (dev from normal: {{ data.cdd_forecast.week_dev_from_normal }})</td></tr>
   </table>
 
   <div class="reasons">

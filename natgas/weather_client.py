@@ -19,6 +19,16 @@ import requests
 HDD_URL = "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/cdus/degree_days/wsahddy.txt"
 CDD_URL = "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/cdus/degree_days/wsacddy.txt"
 
+# Forward-looking (next week) forecast products. The heating forecast
+# report is broken out by heating fuel type (gas/oil/electric customers) -
+# we want the "GAS HOME HEATING CUSTOMER WEIGHTED" national figure
+# specifically, which sits just before that section header in the report.
+# The cooling forecast report isn't broken out by fuel type (AC demand is
+# overwhelmingly electric, not direct gas use), so we use its plain
+# population-weighted national total instead.
+HDD_FORECAST_URL = "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/cdus/degree_days/hfstwpws.txt"
+CDD_FORECAST_URL = "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/cdus/degree_days/cfstwpws.txt"
+
 
 def _parse_national_row(raw_text):
     """
@@ -56,6 +66,18 @@ def _parse_national_row(raw_text):
     return None
 
 
+def _parse_national_row_before_marker(raw_text, marker):
+    """
+    Same as _parse_national_row, but only searches the portion of the text
+    before `marker` - used to get the fuel-type-specific national row from
+    the heating forecast report, which repeats "UNITED STATES" once per
+    fuel-type section (gas, then oil, then electric).
+    """
+    idx = raw_text.find(marker)
+    section = raw_text[:idx] if idx != -1 else raw_text
+    return _parse_national_row(section)
+
+
 def fetch_national_hdd():
     """Returns this week's national population-weighted HDD deviation data."""
     resp = requests.get(HDD_URL, timeout=15)
@@ -84,8 +106,46 @@ def fetch_national_cdd():
     return row
 
 
+def fetch_forecast_hdd():
+    """
+    Returns NEXT WEEK's forecasted national heating degree days, weighted
+    specifically for gas heating customers - same field structure as
+    fetch_national_hdd() (week_total, week_dev_from_normal, etc.), just
+    forward-looking instead of observed.
+    """
+    resp = requests.get(HDD_FORECAST_URL, timeout=15)
+    resp.raise_for_status()
+    row = _parse_national_row_before_marker(resp.text, "GAS HOME HEATING CUSTOMER WEIGHTED REGION")
+    if row is None:
+        raise RuntimeError(
+            "Could not find the gas-weighted 'UNITED STATES' forecast row "
+            "in the HDD forecast report. NOAA may have changed the format."
+        )
+    return row
+
+
+def fetch_forecast_cdd():
+    """
+    Returns NEXT WEEK's forecasted national cooling degree days
+    (population-weighted - no fuel-type breakdown exists for cooling).
+    """
+    resp = requests.get(CDD_FORECAST_URL, timeout=15)
+    resp.raise_for_status()
+    row = _parse_national_row(resp.text)
+    if row is None:
+        raise RuntimeError(
+            "Could not find a 'UNITED STATES' row in the CDD forecast "
+            "report. NOAA may have changed the format."
+        )
+    return row
+
+
 if __name__ == "__main__":
-    print("=== National HDD (heating demand) ===")
+    print("=== National HDD (heating demand, this week) ===")
     print(fetch_national_hdd())
-    print("\n=== National CDD (cooling demand) ===")
+    print("\n=== National CDD (cooling demand, this week) ===")
     print(fetch_national_cdd())
+    print("\n=== Forecasted HDD (gas-weighted, next week) ===")
+    print(fetch_forecast_hdd())
+    print("\n=== Forecasted CDD (next week) ===")
+    print(fetch_forecast_cdd())

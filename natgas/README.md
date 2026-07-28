@@ -5,18 +5,25 @@ gas fundamentals, meant to be used *alongside* your own trading decisions.
 
 ## What it's actually doing (read this before trusting it)
 
-This combines two real, free, official data sources into a simple,
+This combines three real, free, official data sources into a simple,
 transparent scoring rule:
 
 1. **EIA Weekly Natural Gas Storage Report** - compares the current
    storage level to the 5-year seasonal average for the same week
    (computed from real historical EIA data, not a hardcoded number).
    More storage than average = oversupplied = bearish. Less = bullish.
-2. **NOAA Climate Prediction Center degree-day data** - population-weighted
-   heating degree days (winter demand proxy) and cooling degree days
-   (summer demand proxy), each compared to their normal seasonal value.
+2. **NOAA Climate Prediction Center degree-day data, this week** -
+   population-weighted heating degree days (winter demand proxy) and
+   cooling degree days (summer demand proxy), each compared to their
+   normal seasonal value.
+3. **NOAA Climate Prediction Center degree-day FORECAST, next week** -
+   the same comparison, but forward-looking: heating degree days
+   forecast specifically weighted for gas heating customers, and cooling
+   degree days forecast. This matters because natural gas prices are
+   forward-looking - the market reacts to what weather is expected to do,
+   not just what it already did.
 
-The three factors are combined into a score from -3 to +3 with a plain
+Five factors are combined into a score from -5 to +5 with a plain
 BULLISH / BEARISH / NEUTRAL label and a written "why" for each factor -
 you can see exactly what's driving the label, not just trust a black box.
 
