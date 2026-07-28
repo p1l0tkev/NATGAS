@@ -43,7 +43,12 @@ def fetch_live_price():
     return {
         "price": float(payload["price"]),
         "unit": payload.get("unit", "MMBtu"),
-        "timestamp": payload.get("timestamp", ""),
+        # OilPriceAPI's documented examples use "created_at" in some places
+        # and "timestamp" in others - check both so we don't end up blank.
+        "timestamp": payload.get("created_at") or payload.get("timestamp", ""),
+        "code": payload.get("code", ""),
+        "type": payload.get("type", ""),
+        "source": payload.get("source") or (payload.get("metadata") or {}).get("source", ""),
     }
 
 

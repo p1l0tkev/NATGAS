@@ -46,7 +46,10 @@
       ${{ "%.3f"|format(live_price.price) }}/{{ live_price.unit }}
     </div>
     <div style="color:#888; font-size:13px; margin-top:4px;">
-      Live-ish price (typically ~15 min delayed) &middot; as of {{ live_price.timestamp }}
+      Live-ish price (typically ~15 min delayed) &middot; as of {{ live_price.timestamp or "unknown" }}
+    </div>
+    <div style="color:#666; font-size:12px; margin-top:6px;">
+      code: {{ live_price.code or "?" }} &middot; type: {{ live_price.type or "?" }} &middot; source: {{ live_price.source or "?" }}
     </div>
   </div>
   {% endif %}
