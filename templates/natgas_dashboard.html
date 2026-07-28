@@ -76,52 +76,51 @@
     <tr>
       <td>Heating (this week)</td>
       <td>
-        {% if hdd_dev > 15 %}<span class="text-BULLISH">❄ Colder than normal</span> — more heating demand
-        {% elif hdd_dev < -15 %}<span class="text-BEARISH">Warmer than normal</span> — less heating demand
+        {% if hdd_dev > 15 %}<span class="text-BULLISH">❄ Colder than normal</span>
+        {% elif hdd_dev < -15 %}<span class="text-BEARISH">Warmer than normal</span>
         {% else %}<span class="text-NEUTRAL">About normal</span>
         {% endif %}
-        <span style="color:#666; font-size:12px;">({{ hdd_dev|abs }} degree-days {{ "above" if hdd_dev > 0 else "below" }} normal)</span>
+        <span style="color:#666;">({{ hdd_dev|abs }})</span>
       </td>
     </tr>
 
     {% set cdd_dev = data.cdd.week_dev_from_normal %}
     <tr>
-      <td>Cooling (this week)</td>
+      <td>Cooling (this week) <span style="color:#666; font-weight:normal;">½</span></td>
       <td>
-        {% if cdd_dev > 15 %}<span class="text-BULLISH">☀ Hotter than normal</span> — more cooling demand
-        {% elif cdd_dev < -15 %}<span class="text-BEARISH">Cooler than normal</span> — less cooling demand
+        {% if cdd_dev > 15 %}<span class="text-BULLISH">☀ Hotter than normal</span>
+        {% elif cdd_dev < -15 %}<span class="text-BEARISH">Cooler than normal</span>
         {% else %}<span class="text-NEUTRAL">About normal</span>
         {% endif %}
-        <span style="color:#666; font-size:12px;">({{ cdd_dev|abs }} degree-days {{ "above" if cdd_dev > 0 else "below" }} normal)</span>
-        <div style="color:#666; font-size:12px; margin-top:2px;">Counts for half weight — heat → more AC → more electricity → gas is the top US power fuel, but that chain is weaker/noisier than direct gas heating</div>
+        <span style="color:#666;">({{ cdd_dev|abs }})</span>
       </td>
     </tr>
 
     {% set hdd_f_dev = data.hdd_forecast.week_dev_from_normal %}
     <tr>
-      <td>Heating (next week forecast)</td>
+      <td>Heating (next week)</td>
       <td>
-        {% if hdd_f_dev > 15 %}<span class="text-BULLISH">❄ Colder than normal expected</span> — more heating demand ahead
-        {% elif hdd_f_dev < -15 %}<span class="text-BEARISH">Warmer than normal expected</span> — less heating demand ahead
-        {% else %}<span class="text-NEUTRAL">About normal expected</span>
+        {% if hdd_f_dev > 15 %}<span class="text-BULLISH">❄ Colder expected</span>
+        {% elif hdd_f_dev < -15 %}<span class="text-BEARISH">Warmer expected</span>
+        {% else %}<span class="text-NEUTRAL">About normal</span>
         {% endif %}
-        <span style="color:#666; font-size:12px;">({{ hdd_f_dev|abs }} degree-days {{ "above" if hdd_f_dev > 0 else "below" }} normal)</span>
+        <span style="color:#666;">({{ hdd_f_dev|abs }})</span>
       </td>
     </tr>
 
     {% set cdd_f_dev = data.cdd_forecast.week_dev_from_normal %}
     <tr>
-      <td>Cooling (next week forecast)</td>
+      <td>Cooling (next week) <span style="color:#666; font-weight:normal;">½</span></td>
       <td>
-        {% if cdd_f_dev > 15 %}<span class="text-BULLISH">☀ Hotter than normal expected</span> — more cooling demand ahead
-        {% elif cdd_f_dev < -15 %}<span class="text-BEARISH">Cooler than normal expected</span> — less cooling demand ahead
-        {% else %}<span class="text-NEUTRAL">About normal expected</span>
+        {% if cdd_f_dev > 15 %}<span class="text-BULLISH">☀ Hotter expected</span>
+        {% elif cdd_f_dev < -15 %}<span class="text-BEARISH">Cooler expected</span>
+        {% else %}<span class="text-NEUTRAL">About normal</span>
         {% endif %}
-        <span style="color:#666; font-size:12px;">({{ cdd_f_dev|abs }} degree-days {{ "above" if cdd_f_dev > 0 else "below" }} normal)</span>
-        <div style="color:#666; font-size:12px; margin-top:2px;">Counts for half weight — same indirect electricity-demand reasoning as this week's cooling row</div>
+        <span style="color:#666;">({{ cdd_f_dev|abs }})</span>
       </td>
     </tr>
   </table>
+  <div style="color:#666; font-size:12px; margin-top:6px;">½ = counts half as much (cooling affects gas demand indirectly, via electricity)</div>
 
   <div class="reasons">
     <strong>Why:</strong>
