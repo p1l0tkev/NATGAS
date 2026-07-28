@@ -44,14 +44,29 @@ future — if the dashboard ever starts returning empty storage data, re-run
 `https://api.eia.gov/v2/natural-gas/stor/wkly/facet/duoarea?api_key=YOUR_KEY`
 in a browser to see if the codes changed.
 
-### Step 3: Set the environment variable on Render
+### Step 3: Verify the price series ID, if the chart doesn't load
+The price chart uses EIA's Henry Hub spot price series (route
+`natural-gas/pri/fut`, series ID guessed as `RNGWHHD` based on EIA's
+classic series naming). This was **not** verified live the way the
+storage region code was. If the page shows no chart or a price-related
+error, check it the same way you checked the storage region code:
+
+1. Open in a browser (swap in your real key):
+   ```
+   https://api.eia.gov/v2/natural-gas/pri/fut/facet/series?api_key=YOUR_KEY
+   ```
+2. Search the page for "Henry Hub" or "Spot"
+3. If the id differs from `RNGWHHD`, update `SERIES_ID` at the top of
+   `natgas/price_client.py` to match, then redeploy.
+
+### Step 4: Set the environment variable on Render
 In your Render dashboard, under your web service's Environment tab, add:
 - Key: `EIA_API_KEY`
 - Value: (the key from step 1)
 
 (NOAA's degree-day data needs no key - it's a public text report.)
 
-### Step 4: Deploy
+### Step 5: Deploy
 This is already wired into `app.py` as the homepage. Upload this updated
 code to your GitHub repo (delete the old files there and re-upload, or use
 git commands if you're comfortable with them) - Render will auto-redeploy
@@ -76,3 +91,7 @@ to force an immediate refresh.
   pipeline outages, or any other fundamental driver beyond storage and
   weather - all real factors that move natgas prices and aren't captured
   here.
+- The "bias vs. actual price" table only starts recording from whenever
+  this dashboard is first deployed - it has no way to know what the bias
+  would have said in prior weeks, so don't expect a long track record
+  right away. It builds up one row per week from here forward.

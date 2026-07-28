@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <title>NATGAS</title>
   <style>
-    body { font-family: -apple-system, Arial, sans-serif; margin: 40px; background: #0f1115; color: #e6e6e6; max-width: 760px; }
+    body { font-family: -apple-system, Arial, sans-serif; margin: 40px; background: #0f1115; color: #e6e6e6; max-width: 860px; }
     h1 { font-size: 22px; }
     .bias-box { padding: 24px; border-radius: 8px; margin: 20px 0; text-align: center; }
     .bias-BULLISH { background: #163a24; border: 1px solid #4ade80; }
@@ -14,6 +14,9 @@
     .bias-BULLISH .bias-label { color: #4ade80; }
     .bias-BEARISH .bias-label { color: #f87171; }
     .bias-NEUTRAL .bias-label { color: #ccc; }
+    .text-BULLISH { color: #4ade80; }
+    .text-BEARISH { color: #f87171; }
+    .text-NEUTRAL { color: #ccc; }
     .score { color: #888; margin-top: 4px; }
     table { border-collapse: collapse; width: 100%; margin-top: 16px; }
     th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid #2a2d34; font-size: 14px; }
@@ -34,6 +37,18 @@
   <div class="error-box">
     <strong>Couldn't refresh fundamentals data:</strong> {{ error }}
     {% if data %}<br><br>Showing the last successfully cached result below.{% endif %}
+  </div>
+  {% endif %}
+
+  {% if price_history %}
+  <div style="margin-top:24px;">
+    <div style="display:flex; justify-content:space-between; align-items:baseline;">
+      <strong>Henry Hub spot price</strong>
+      <span style="color:#888; font-size:14px;">
+        Latest: ${{ "%.2f"|format(price_history[-1].price) }}/MMBtu ({{ price_history[-1].period }})
+      </span>
+    </div>
+    <canvas id="priceChart" height="90"></canvas>
   </div>
   {% endif %}
 
@@ -62,6 +77,28 @@
     </ul>
   </div>
 
+  {% if comparison_table %}
+  <div style="margin-top:32px;">
+    <strong>Bias vs. actual price, week by week</strong>
+    <table>
+      <tr><th>Week of</th><th>Indication</th><th>Price change (following week)</th></tr>
+      {% for row in comparison_table %}
+      <tr>
+        <td>{{ row.period }}</td>
+        <td class="text-{{ row.bias }}" style="font-weight:bold;">{{ row.bias }}</td>
+        {% if row.change %}
+        <td>
+          {{ "%+.2f"|format(row.change.dollar_change) }} ({{ "%+.1f"|format(row.change.pct_change) }}%)
+        </td>
+        {% else %}
+        <td style="color:#888;">Pending — not enough time has passed yet</td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+
   <div class="meta">
     <a class="refresh-link" href="/?refresh=1">Force refresh now</a> &middot;
     Data auto-refreshes every 6 hours.
@@ -75,7 +112,40 @@
     and NOAA degree-day-vs-normal data — not a backtested or statistically
     validated trading signal. Storage data updates weekly (Thursdays), weather
     data updates roughly daily. Use this as one input among others, not a
-    standalone trade trigger.
+    standalone trade trigger. The bias-vs-price table only started tracking
+    from when this dashboard first went live — it has no retroactive history.
   </div>
+
+  {% if price_history %}
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+  <script>
+    const priceData = {{ price_history | tojson }};
+    const ctx = document.getElementById('priceChart').getContext('2d');
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: priceData.map(p => p.period),
+        datasets: [{
+          label: 'Henry Hub spot ($/MMBtu)',
+          data: priceData.map(p => p.price),
+          borderColor: '#6cb4f0',
+          backgroundColor: 'rgba(108,180,240,0.1)',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: true,
+          tension: 0.15
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { color: '#888', maxTicksLimit: 8 }, grid: { color: '#2a2d34' } },
+          y: { ticks: { color: '#888' }, grid: { color: '#2a2d34' } }
+        }
+      }
+    });
+  </script>
+  {% endif %}
 </body>
 </html>

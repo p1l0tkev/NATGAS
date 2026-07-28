@@ -4,13 +4,17 @@ import json
 from datetime import datetime, timezone
 from flask import Flask, request, render_template, g
 from natgas.scoring import get_fundamental_bias
+from natgas.price_client import fetch_price_history
+from natgas.history import record_bias_if_new, get_comparison_table
 
 app = Flask(__name__)
 
-# How long a cached fundamentals result stays valid before re-fetching from
-# EIA/NOAA. Storage reports only update once a week and weather data once a
-# day, so there's no need to hit those APIs on every page view.
-NATGAS_CACHE_HOURS = 6
+# How long cached results stay valid before re-fetching. Storage reports
+# only update weekly and weather roughly daily, so there's no need to hit
+# those APIs on every page view. Price updates daily, so its cache is
+# shorter.
+FUNDAMENTALS_CACHE_HOURS = 6
+PRICE_CACHE_HOURS = 3
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "natgas.db")
 
@@ -40,50 +44,91 @@ def init_db():
         )
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS price_cache (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            fetched_at TEXT NOT NULL,
+            data_json TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS bias_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            storage_period TEXT NOT NULL UNIQUE,
+            bias TEXT NOT NULL,
+            score INTEGER NOT NULL,
+            recorded_at TEXT NOT NULL
+        )
+        """
+    )
     conn.commit()
     conn.close()
 
 
-@app.route("/")
-def natgas_dashboard():
-    """
-    Natural gas fundamentals dashboard: storage vs 5-year average, and
-    weather (heating/cooling degree days) vs normal, combined into a
-    bullish/bearish/neutral bias. Cached for NATGAS_CACHE_HOURS since
-    the underlying data only updates weekly (storage) or daily (weather).
-    Add ?refresh=1 to the URL to force a fresh fetch.
-    """
-    db = get_db()
-    row = db.execute("SELECT * FROM natgas_cache WHERE id = 1").fetchone()
-
-    force_refresh = request.args.get("refresh") == "1"
+def _cached_or_fetch(db, table, fetch_fn, cache_hours, force_refresh):
+    """Generic helper: return cached JSON data if fresh, else re-fetch and store."""
+    row = db.execute(f"SELECT * FROM {table} WHERE id = 1").fetchone()
     stale = True
     if row is not None:
         fetched_at = datetime.fromisoformat(row["fetched_at"])
         age_hours = (datetime.now(timezone.utc) - fetched_at).total_seconds() / 3600
-        stale = age_hours > NATGAS_CACHE_HOURS
+        stale = age_hours > cache_hours
 
     error = None
     if row is None or stale or force_refresh:
         try:
-            data = get_fundamental_bias()
+            data = fetch_fn()
             db.execute(
-                "INSERT INTO natgas_cache (id, fetched_at, data_json) VALUES (1, ?, ?) "
-                "ON CONFLICT(id) DO UPDATE SET fetched_at = excluded.fetched_at, data_json = excluded.data_json",
+                f"INSERT INTO {table} (id, fetched_at, data_json) VALUES (1, ?, ?) "
+                f"ON CONFLICT(id) DO UPDATE SET fetched_at = excluded.fetched_at, data_json = excluded.data_json",
                 (datetime.now(timezone.utc).isoformat(), json.dumps(data)),
             )
             db.commit()
         except Exception as e:
             error = str(e)
-            # fall back to whatever is cached, even if stale, rather than showing nothing
-            if row is not None:
-                data = json.loads(row["data_json"])
-            else:
-                data = None
+            data = json.loads(row["data_json"]) if row is not None else None
     else:
         data = json.loads(row["data_json"])
 
-    return render_template("natgas_dashboard.html", data=data, error=error)
+    return data, error
+
+
+@app.route("/")
+def natgas_dashboard():
+    """
+    Natural gas fundamentals dashboard: storage vs 5-year average, weather
+    vs normal, a bullish/bearish/neutral bias, a Henry Hub spot price
+    chart, and a table tracking each week's bias against what price
+    actually did the following week. Add ?refresh=1 to force a fresh fetch
+    of everything.
+    """
+    db = get_db()
+    force_refresh = request.args.get("refresh") == "1"
+
+    bias_data, bias_error = _cached_or_fetch(
+        db, "natgas_cache", get_fundamental_bias, FUNDAMENTALS_CACHE_HOURS, force_refresh
+    )
+    price_history, price_error = _cached_or_fetch(
+        db, "price_cache", lambda: fetch_price_history(days_back=180), PRICE_CACHE_HOURS, force_refresh
+    )
+
+    if bias_data is not None:
+        record_bias_if_new(db, bias_data)
+
+    comparison_table = get_comparison_table(db, price_history) if price_history else []
+
+    error = bias_error or price_error
+
+    return render_template(
+        "natgas_dashboard.html",
+        data=bias_data,
+        price_history=price_history,
+        comparison_table=comparison_table,
+        error=error,
+    )
 
 
 # Initialize the database when the app starts (works for local run and Render/gunicorn)
