@@ -1,0 +1,78 @@
+# Natural Gas Fundamentals Dashboard
+
+A standalone page giving a broad bullish/bearish/neutral read on natural
+gas fundamentals, meant to be used *alongside* your own trading decisions.
+
+## What it's actually doing (read this before trusting it)
+
+This combines two real, free, official data sources into a simple,
+transparent scoring rule:
+
+1. **EIA Weekly Natural Gas Storage Report** - compares the current
+   storage level to the 5-year seasonal average for the same week
+   (computed from real historical EIA data, not a hardcoded number).
+   More storage than average = oversupplied = bearish. Less = bullish.
+2. **NOAA Climate Prediction Center degree-day data** - population-weighted
+   heating degree days (winter demand proxy) and cooling degree days
+   (summer demand proxy), each compared to their normal seasonal value.
+
+The three factors are combined into a score from -3 to +3 with a plain
+BULLISH / BEARISH / NEUTRAL label and a written "why" for each factor -
+you can see exactly what's driving the label, not just trust a black box.
+
+**This is a heuristic, not a validated trading model.** It has not been
+backtested against historical price data to confirm the scoring thresholds
+(100 Bcf, 15 degree-days) actually correlate with subsequent price moves -
+those are reasonable starting points based on how the market generally
+talks about "significant" storage surprises, not numbers derived from
+statistical analysis. Treat the label as a summary of what's happening in
+the fundamentals, not a signal to act on by itself.
+
+## Setup
+
+### Step 1: Get a free EIA API key
+Register at https://www.eia.gov/opendata/register.php (instant, no
+approval wait).
+
+### Step 2: Region code (already verified — R48)
+The region code has been confirmed against EIA's live API: `REGION_CODE =
+"R48"` in `eia_client.py`, which corresponds to the Lower 48 States total
+(the five WNGSR sub-regions are R31-R35, with R48 as their combined
+total). No action needed here unless EIA restructures their facets in the
+future — if the dashboard ever starts returning empty storage data, re-run
+`discover_eia_series.py` and check
+`https://api.eia.gov/v2/natural-gas/stor/wkly/facet/duoarea?api_key=YOUR_KEY`
+in a browser to see if the codes changed.
+
+### Step 3: Set the environment variable on Render
+In your Render dashboard, under your web service's Environment tab, add:
+- Key: `EIA_API_KEY`
+- Value: (the key from step 1)
+
+(NOAA's degree-day data needs no key - it's a public text report.)
+
+### Step 4: Deploy
+This is already wired into `app.py` as the homepage. Upload this updated
+code to your GitHub repo (delete the old files there and re-upload, or use
+git commands if you're comfortable with them) - Render will auto-redeploy
+from your connected repo.
+
+Visit `https://your-app.onrender.com` once it's live.
+
+## How refreshing works
+Data is cached for 6 hours (storage only updates weekly, weather roughly
+daily, so there's no need to hit the APIs constantly). Visit `/?refresh=1`
+to force an immediate refresh.
+
+## Limitations worth knowing
+- The 5-year average is computed by matching the closest calendar date in
+  each of the prior 5 years from EIA's historical data - a reasonable
+  approximation of what EIA's own published average represents, but not
+  necessarily identical to EIA's own internal calculation methodology.
+- Degree-day thresholds (15 units) and storage thresholds (100 Bcf) are
+  starting points you should adjust based on your own read of what counts
+  as "significant" once you've watched this run for a few weeks/months.
+- This does not know about LNG export capacity changes, production levels,
+  pipeline outages, or any other fundamental driver beyond storage and
+  weather - all real factors that move natgas prices and aren't captured
+  here.
