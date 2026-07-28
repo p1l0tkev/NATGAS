@@ -2,19 +2,25 @@
 Fetches a live-ish (provider-delayed, roughly 15 minutes typical for free
 market data) natural gas price from OilPriceAPI - separate from the EIA
 historical data used for the trend chart, since EIA's official series is
-end-of-day only and was showing prices over a week stale.
+end-of-day only.
 
 Get a free API key at: https://www.oilpriceapi.com (no credit card
-required for the free tier). Note: free tier request limits are modest
-(check your account for the current allowance) - this is cached for
-LIVE_PRICE_CACHE_MINUTES in app.py to stay well within typical free-tier
-limits rather than fetching on every page view.
+required for the free tier - 200 requests/month).
+
+Verified against OilPriceAPI's official docs (docs.oilpriceapi.com):
+- Auth header format is "Token <key>", not "Bearer <key>"
+- Commodity is selected via the `by_code` query parameter (not a URL
+  path segment, and not a param named "commodity")
+- Natural gas commodity code is NATURAL_GAS_USD
+
+This is cached for LIVE_PRICE_CACHE_MINUTES in app.py to stay well within
+the free tier's monthly request limit.
 """
 import os
 import requests
 
 OILPRICE_API_KEY = os.environ.get("OILPRICE_API_KEY", "")
-OILPRICE_URL = "https://api.oilpriceapi.com/v1/prices/NATURAL_GAS_USD"
+OILPRICE_URL = "https://api.oilpriceapi.com/v1/prices/latest"
 
 
 def fetch_live_price():
@@ -26,8 +32,11 @@ def fetch_live_price():
     if not OILPRICE_API_KEY:
         raise RuntimeError("Set the OILPRICE_API_KEY environment variable first.")
 
-    headers = {"Authorization": f"Bearer {OILPRICE_API_KEY}"}
-    resp = requests.get(OILPRICE_URL, headers=headers, timeout=15)
+    # Per OilPriceAPI's official docs: auth header is "Token <key>" (not
+    # "Bearer"), and the commodity is selected via the by_code query param.
+    headers = {"Authorization": f"Token {OILPRICE_API_KEY}"}
+    params = {"by_code": "NATURAL_GAS_USD"}
+    resp = requests.get(OILPRICE_URL, headers=headers, params=params, timeout=15)
     resp.raise_for_status()
     payload = resp.json()["data"]
 
