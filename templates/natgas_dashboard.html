@@ -51,6 +51,11 @@
     <div style="color:#666; font-size:12px; margin-top:6px;">
       code: {{ live_price.code or "?" }} &middot; type: {{ live_price.type or "?" }} &middot; source: {{ live_price.source or "?" }}
     </div>
+    <div style="color:#666; font-size:12px; margin-top:8px; padding-top:8px; border-top:1px solid #2a2d34;">
+      This is an aggregated/estimated market price, not a direct exchange
+      feed — it can differ by a few cents from exchange-quoted prices like
+      NYMEX NGY00. Treat it as directionally accurate, not tick-exact.
+    </div>
   </div>
   {% endif %}
 
