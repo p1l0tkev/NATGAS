@@ -75,14 +75,30 @@ is cached for 20 minutes on the app's side - check your OilPriceAPI
 account dashboard for your exact current limit if you're visiting the
 page very frequently.
 
-### Step 5: Set the environment variables on Render
+### Step 5: Set up Turso (for bias history that survives redeploys)
+Render's free tier wipes its local filesystem on every redeploy, which
+was silently deleting your week-over-week bias tracking. Turso is a free,
+hosted SQLite-compatible database that lives outside Render, so this data
+survives.
+
+1. Go to https://turso.tech and sign up free (no credit card required for
+   the free tier)
+2. Create a new database (their dashboard walks you through it - a
+   default region is fine)
+3. From your database's page, get two things:
+   - The **database URL** (starts with `libsql://`)
+   - An **auth token** (there's usually a "Create Token" button)
+
+### Step 6: Set the environment variables on Render
 In your Render dashboard, under your web service's Environment tab, add:
 - Key: `EIA_API_KEY` — Value: (the key from step 1)
 - Key: `OILPRICE_API_KEY` — Value: (the key from step 4)
+- Key: `TURSO_DATABASE_URL` — Value: (from step 5, starts with `libsql://`)
+- Key: `TURSO_AUTH_TOKEN` — Value: (from step 5)
 
 (NOAA's degree-day data needs no key - it's a public text report.)
 
-### Step 6: Deploy
+### Step 7: Deploy
 This is already wired into `app.py` as the homepage. Upload this updated
 code to your GitHub repo (delete the old files there and re-upload, or use
 git commands if you're comfortable with them) - Render will auto-redeploy
@@ -110,4 +126,8 @@ to force an immediate refresh.
 - The "bias vs. actual price" table only starts recording from whenever
   this dashboard is first deployed - it has no way to know what the bias
   would have said in prior weeks, so don't expect a long track record
-  right away. It builds up one row per week from here forward.
+  right away. It builds up one row per week from here forward. Note: any
+  entries recorded before Turso was set up are gone for good (they lived
+  on Render's local disk, which gets wiped on every redeploy) - this
+  isn't recoverable, but going forward, entries stored in Turso will
+  persist properly.

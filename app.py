@@ -7,6 +7,7 @@ from natgas.scoring import get_fundamental_bias
 from natgas.price_client import fetch_price_history
 from natgas.live_price_client import fetch_live_price
 from natgas.history import record_bias_if_new, get_comparison_table
+from natgas.turso_db import init_turso_db
 
 app = Flask(__name__)
 
@@ -19,6 +20,11 @@ FUNDAMENTALS_CACHE_HOURS = 6
 PRICE_CACHE_HOURS = 3
 LIVE_PRICE_CACHE_MINUTES = 20
 
+# NOTE: this local SQLite file lives on Render's ephemeral filesystem and
+# gets wiped on every redeploy. That's fine for these three tables, since
+# they're just short-lived caches that re-fetch automatically. The one
+# table that needs to survive deploys (bias_history) lives in Turso
+# instead - see natgas/turso_db.py and natgas/history.py.
 DB_PATH = os.path.join(os.path.dirname(__file__), "natgas.db")
 
 
@@ -65,17 +71,6 @@ def init_db():
         )
         """
     )
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS bias_history (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            storage_period TEXT NOT NULL UNIQUE,
-            bias TEXT NOT NULL,
-            score INTEGER NOT NULL,
-            recorded_at TEXT NOT NULL
-        )
-        """
-    )
     conn.commit()
     conn.close()
 
@@ -112,10 +107,9 @@ def _cached_or_fetch(db, table, fetch_fn, cache_hours, force_refresh):
 def natgas_dashboard():
     """
     Natural gas fundamentals dashboard: storage vs 5-year average, weather
-    vs normal, a bullish/bearish/neutral bias, a Henry Hub spot price
-    chart, and a table tracking each week's bias against what price
-    actually did the following week. Add ?refresh=1 to force a fresh fetch
-    of everything.
+    vs normal, a bullish/bearish/neutral bias, a live price headline, and
+    a table tracking each week's bias against what price actually did the
+    following week. Add ?refresh=1 to force a fresh fetch of everything.
     """
     db = get_db()
     force_refresh = request.args.get("refresh") == "1"
@@ -130,10 +124,16 @@ def natgas_dashboard():
         db, "live_price_cache", fetch_live_price, LIVE_PRICE_CACHE_MINUTES / 60, force_refresh
     )
 
-    if bias_data is not None:
-        record_bias_if_new(db, bias_data)
-
-    comparison_table = get_comparison_table(db, price_history) if price_history else []
+    # bias_history lives in Turso, not the local db - if it's not set up
+    # yet (or briefly unreachable), degrade quietly rather than breaking
+    # the rest of the page, which works fine without it.
+    comparison_table = []
+    try:
+        if bias_data is not None:
+            record_bias_if_new(bias_data)
+        comparison_table = get_comparison_table(price_history) if price_history else []
+    except Exception:
+        pass
 
     # Surface the first error found; a live-price hiccup shouldn't hide a
     # more important fundamentals error, but still shows something.
@@ -151,6 +151,14 @@ def natgas_dashboard():
 
 # Initialize the database when the app starts (works for local run and Render/gunicorn)
 init_db()
+
+# Best-effort: set up the Turso bias_history table if credentials are
+# configured. If not set up yet, the app still runs fine - the comparison
+# table just stays empty until Turso is wired up.
+try:
+    init_turso_db()
+except Exception as e:
+    print(f"Turso not configured yet, bias history tracking disabled: {e}")
 
 
 if __name__ == "__main__":
