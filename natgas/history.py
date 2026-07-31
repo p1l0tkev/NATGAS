@@ -15,22 +15,21 @@ week's price.
 """
 from datetime import datetime, timezone, date, timedelta
 from natgas.price_client import price_change_between
-from natgas.turso_db import get_turso_connection
+from natgas.turso_db import get_turso_client
 
 
 def record_bias_if_new(bias_data):
     """Stores this week's bias, if we haven't already recorded one for this storage period."""
     period = bias_data["storage"]["latest_period"]
-    conn = get_turso_connection()
-    existing = conn.execute(
-        "SELECT 1 FROM bias_history WHERE storage_period = ?", (period,)
-    ).fetchall()
-    if not existing:
-        conn.execute(
-            "INSERT INTO bias_history (storage_period, bias, score, recorded_at) VALUES (?, ?, ?, ?)",
-            (period, bias_data["bias"], bias_data["score"], datetime.now(timezone.utc).isoformat()),
+    with get_turso_client() as client:
+        result = client.execute(
+            "SELECT 1 FROM bias_history WHERE storage_period = ?", [period]
         )
-        conn.commit()
+        if not result.rows:
+            client.execute(
+                "INSERT INTO bias_history (storage_period, bias, score, recorded_at) VALUES (?, ?, ?, ?)",
+                [period, bias_data["bias"], bias_data["score"], datetime.now(timezone.utc).isoformat()],
+            )
 
 
 def get_comparison_table(price_history):
@@ -41,10 +40,11 @@ def get_comparison_table(price_history):
     that period to compare against (i.e. this week's entry, freshly
     recorded).
     """
-    conn = get_turso_connection()
-    rows = conn.execute(
-        "SELECT storage_period, bias, score FROM bias_history ORDER BY storage_period ASC"
-    ).fetchall()
+    with get_turso_client() as client:
+        result = client.execute(
+            "SELECT storage_period, bias, score FROM bias_history ORDER BY storage_period ASC"
+        )
+        rows = result.rows
 
     results = []
     for row in rows:
