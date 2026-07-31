@@ -2,37 +2,213 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NATGAS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
-    body { font-family: -apple-system, Arial, sans-serif; margin: 40px; background: #0f1115; color: #e6e6e6; max-width: 860px; }
-    h1 { font-size: 22px; }
-    .bias-box { padding: 24px; border-radius: 8px; margin: 20px 0; text-align: center; }
-    .bias-BULLISH { background: #163a24; border: 1px solid #4ade80; }
-    .bias-BEARISH { background: #3a1616; border: 1px solid #f87171; }
-    .bias-NEUTRAL { background: #2a2d34; border: 1px solid #888; }
-    .bias-label { font-size: 32px; font-weight: bold; }
-    .bias-BULLISH .bias-label { color: #4ade80; }
-    .bias-BEARISH .bias-label { color: #f87171; }
-    .bias-NEUTRAL .bias-label { color: #ccc; }
-    .text-BULLISH { color: #4ade80; }
-    .text-BEARISH { color: #f87171; }
-    .text-NEUTRAL { color: #ccc; }
-    .score { color: #888; margin-top: 4px; }
-    table { border-collapse: collapse; width: 100%; margin-top: 16px; }
-    th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid #2a2d34; font-size: 14px; }
-    th { color: #9a9da5; font-weight: 500; text-transform: uppercase; font-size: 12px; }
-    .reasons { margin-top: 24px; }
-    .reasons li { margin-bottom: 8px; line-height: 1.5; }
-    .error-box { background: #3a1616; border: 1px solid #f87171; padding: 16px; border-radius: 8px; margin: 20px 0; }
-    .weather-alert { background: #3a2e16; border: 1px solid #fbbf24; padding: 12px 16px; border-radius: 8px; margin: 12px 0; font-size: 14px; color: #fbbf24; }
-    .meta { color: #888; font-size: 13px; margin-top: 24px; }
-    .refresh-link { color: #6cb4f0; }
-    .caveat { color: #888; font-size: 13px; margin-top: 32px; padding-top: 16px; border-top: 1px solid #2a2d34; line-height: 1.6; }
+    :root {
+      --bg: #0b0f14;
+      --panel: #141b22;
+      --panel-border: #232d38;
+      --text-primary: #e6edf3;
+      --text-muted: #7c8a9a;
+      --accent: #38bdf8;
+      --accent-dim: #1e5f80;
+      --bullish: #4ade80;
+      --bearish: #f87171;
+      --neutral: #94a3b8;
+      --alert: #fbbf24;
+      --font-display: 'Space Grotesk', sans-serif;
+      --font-body: 'IBM Plex Sans', -apple-system, sans-serif;
+      --font-mono: 'IBM Plex Mono', 'SF Mono', monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: var(--font-body);
+      margin: 0;
+      padding: 40px 20px 80px;
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+      background-size: 28px 28px;
+      color: var(--text-primary);
+    }
+
+    .wrap { max-width: 720px; margin: 0 auto; }
+
+    /* ---------- Header ---------- */
+    .nameplate { display: flex; align-items: baseline; gap: 12px; margin-bottom: 2px; }
+    .pilot-dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px 1px var(--accent);
+      flex-shrink: 0;
+    }
+    h1 {
+      font-family: var(--font-display);
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      margin: 0;
+    }
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin: 6px 0 28px 21px;
+    }
+
+    /* ---------- Panels ---------- */
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+
+    /* ---------- Alerts ---------- */
+    .weather-alert {
+      background: rgba(251, 191, 36, 0.08);
+      border: 1px solid var(--alert);
+      border-left-width: 4px;
+      padding: 12px 16px;
+      border-radius: 6px;
+      margin-bottom: 12px;
+      font-size: 13.5px;
+      color: var(--alert);
+      font-family: var(--font-body);
+    }
+    .error-box {
+      background: rgba(248, 113, 113, 0.08);
+      border: 1px solid var(--bearish);
+      border-left-width: 4px;
+      padding: 16px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+      font-size: 13.5px;
+    }
+    .error-box strong { color: var(--bearish); }
+
+    /* ---------- Live price ---------- */
+    .price-panel { display: flex; justify-content: space-between; align-items: flex-start; }
+    .price-value {
+      font-family: var(--font-mono);
+      font-size: 34px;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: -0.5px;
+    }
+    .price-unit { font-size: 16px; color: var(--text-muted); font-weight: 400; }
+    .price-meta { text-align: right; font-size: 11.5px; color: var(--text-muted); font-family: var(--font-mono); line-height: 1.6; }
+    .live-tag {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 1px;
+      color: var(--accent); text-transform: uppercase;
+    }
+    .live-tag .pilot-dot { width: 6px; height: 6px; }
+    .price-caveat { font-size: 11.5px; color: var(--text-muted); margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--panel-border); line-height: 1.5; }
+
+    /* ---------- Bias gauge ---------- */
+    .bias-header { text-align: center; margin-bottom: 18px; }
+    .bias-label { font-family: var(--font-display); font-size: 28px; font-weight: 700; letter-spacing: 1px; }
+    .bias-BULLISH .bias-label { color: var(--bullish); }
+    .bias-BEARISH .bias-label { color: var(--bearish); }
+    .bias-NEUTRAL .bias-label { color: var(--neutral); }
+    .bias-score { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+    .gauge-track {
+      position: relative;
+      height: 10px;
+      border-radius: 5px;
+      margin: 20px 4px 8px;
+      background: linear-gradient(90deg, var(--bearish) 0%, #3a3f46 45%, #3a3f46 55%, var(--bullish) 100%);
+    }
+    .gauge-marker {
+      position: absolute; top: -5px;
+      width: 3px; height: 20px; border-radius: 2px;
+      background: #fff;
+      box-shadow: 0 0 6px rgba(255,255,255,0.6);
+      transform: translateX(-50%);
+    }
+    .gauge-zone-line {
+      position: absolute; top: -3px; width: 1px; height: 16px;
+      background: rgba(255,255,255,0.25);
+      transform: translateX(-50%);
+    }
+    .gauge-scale { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); padding: 0 4px; }
+
+    /* ---------- Metric rows ---------- */
+    .metric-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 11px 0; border-bottom: 1px solid var(--panel-border);
+      font-size: 13.5px;
+    }
+    .metric-row:last-child { border-bottom: none; }
+    .metric-label { color: var(--text-muted); display: flex; align-items: center; gap: 8px; }
+    .metric-value { font-family: var(--font-mono); text-align: right; }
+    .half-tag { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); border: 1px solid var(--panel-border); border-radius: 3px; padding: 1px 4px; }
+
+    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .dot-BULLISH { background: var(--bullish); box-shadow: 0 0 5px var(--bullish); }
+    .dot-BEARISH { background: var(--bearish); box-shadow: 0 0 5px var(--bearish); }
+    .dot-NEUTRAL { background: var(--neutral); }
+
+    .badge-BULLISH { color: var(--bullish); }
+    .badge-BEARISH { color: var(--bearish); }
+    .badge-NEUTRAL { color: var(--neutral); }
+    .dim-num { color: var(--text-muted); font-size: 12px; }
+
+    .weight-note { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); margin-top: 10px; }
+
+    /* ---------- Reasons log ---------- */
+    .section-title {
+      font-family: var(--font-mono); font-size: 11px; letter-spacing: 1.5px;
+      text-transform: uppercase; color: var(--text-muted); margin: 28px 0 10px;
+    }
+    .log-line {
+      font-family: var(--font-mono); font-size: 12.5px; line-height: 1.9;
+      color: var(--text-muted); padding-left: 18px; position: relative;
+    }
+    .log-line::before { content: '›'; position: absolute; left: 0; color: var(--accent); }
+
+    /* ---------- Comparison table ---------- */
+    .table-wrap { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; margin-top: 8px; font-size: 13px; }
+    th { text-align: left; padding: 8px 10px; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); border-bottom: 1px solid var(--panel-border); }
+    td { padding: 10px; border-bottom: 1px solid var(--panel-border); }
+    td.num { font-family: var(--font-mono); }
+    .pending { color: var(--text-muted); font-style: italic; }
+
+    /* ---------- Footer ---------- */
+    .meta { color: var(--text-muted); font-size: 12.5px; margin-top: 24px; font-family: var(--font-mono); }
+    .refresh-link { color: var(--accent); text-decoration: none; }
+    .refresh-link:hover { text-decoration: underline; }
+    .caveat { color: var(--text-muted); font-size: 12px; margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--panel-border); line-height: 1.6; }
+
+    a:focus-visible, .refresh-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    @media (max-width: 480px) {
+      .price-panel { flex-direction: column; gap: 12px; }
+      .price-meta { text-align: left; }
+    }
   </style>
 </head>
 <body>
-  <h1>NATGAS</h1>
-  <p style="color:#888; margin-top:-8px; font-size:14px;">by Kevin. B</p>
+<div class="wrap">
+
+  <div class="nameplate">
+    <span class="pilot-dot"></span>
+    <h1>NATGAS</h1>
+  </div>
+  <div class="eyebrow">Fundamentals Monitor · by Kevin. B</div>
 
   {% if error %}
   <div class="error-box">
@@ -48,111 +224,133 @@
   {% endif %}
 
   {% if live_price %}
-  <div class="bias-box" style="background:#1a1d24; border:1px solid #6cb4f0; padding:16px;">
-    <div style="font-size:28px; font-weight:bold; color:#6cb4f0;">
-      ${{ "%.3f"|format(live_price.price) }}/{{ live_price.unit }}
+  <div class="panel price-panel">
+    <div>
+      <div class="live-tag"><span class="pilot-dot"></span> Live-ish · ~15 min delayed</div>
+      <div class="price-value">${{ "%.3f"|format(live_price.price) }} <span class="price-unit">/{{ live_price.unit }}</span></div>
     </div>
-    <div style="color:#888; font-size:13px; margin-top:4px;">
-      Live-ish price (typically ~15 min delayed) &middot; as of {{ live_price.timestamp or "unknown" }}
-    </div>
-    <div style="color:#666; font-size:12px; margin-top:6px;">
-      code: {{ live_price.code or "?" }} &middot; type: {{ live_price.type or "?" }} &middot; source: {{ live_price.source or "?" }}
-    </div>
-    <div style="color:#666; font-size:12px; margin-top:8px; padding-top:8px; border-top:1px solid #2a2d34;">
-      This is an aggregated/estimated market price, not a direct exchange
-      feed — it can differ by a few cents from exchange-quoted prices like
-      NYMEX NGY00. Treat it as directionally accurate, not tick-exact.
+    <div class="price-meta">
+      {{ live_price.timestamp or "unknown" }}<br>
+      {{ live_price.code or "?" }} · {{ live_price.source or "?" }}
     </div>
   </div>
+  <div class="price-caveat">Aggregated/estimated market price, not a direct exchange feed — can differ by a few cents from exchange quotes like NYMEX NGY00. Directionally accurate, not tick-exact.</div>
   {% endif %}
 
   {% if data %}
-  <div class="bias-box bias-{{ data.bias }}">
-    <div class="bias-label">{{ data.bias }}</div>
-    <div class="score">Score: {{ "%.1f"|format(data.score) }} (range -4.0 to +4.0)</div>
+  {% set gauge_pct = ((data.score + 4) / 8 * 100) %}
+  {% set bearish_pct = ((-2.5 + 4) / 8 * 100) %}
+  {% set bullish_pct = ((2.5 + 4) / 8 * 100) %}
+  <div class="panel bias-{{ data.bias }}">
+    <div class="bias-header">
+      <div class="bias-label">{{ data.bias }}</div>
+      <div class="bias-score">SCORE {{ "%+.1f"|format(data.score) }} &nbsp;·&nbsp; RANGE −4.0 TO +4.0</div>
+    </div>
+    <div class="gauge-track">
+      <div class="gauge-zone-line" style="left: {{ bearish_pct }}%;"></div>
+      <div class="gauge-zone-line" style="left: {{ bullish_pct }}%;"></div>
+      <div class="gauge-marker" style="left: {{ gauge_pct }}%;"></div>
+    </div>
+    <div class="gauge-scale"><span>BEARISH</span><span>NEUTRAL</span><span>BULLISH</span></div>
   </div>
 
-  <table>
-    <tr><th>Metric</th><th>Value</th></tr>
-    <tr><td>Storage (latest week)</td><td>{{ data.storage.latest_value_bcf }} Bcf ({{ data.storage.latest_period }})</td></tr>
-    <tr><td>Weekly change</td><td>{{ data.storage.weekly_change_bcf }} Bcf</td></tr>
-    <tr><td>5-year average level (same week)</td><td>{{ data.storage.five_year_avg_level_bcf }} Bcf</td></tr>
-    <tr><td>Storage vs 5-year average</td><td>{{ data.storage.level_vs_5yr_avg_bcf }} Bcf</td></tr>
+  <div class="panel">
+    <div class="metric-row">
+      <span class="metric-label">Storage (latest week)</span>
+      <span class="metric-value">{{ data.storage.latest_value_bcf }} Bcf <span class="dim-num">({{ data.storage.latest_period }})</span></span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">Weekly change</span>
+      <span class="metric-value">{{ data.storage.weekly_change_bcf }} Bcf</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">5-year average (same week)</span>
+      <span class="metric-value">{{ data.storage.five_year_avg_level_bcf }} Bcf</span>
+    </div>
+    <div class="metric-row">
+      <span class="metric-label">Storage vs 5-year avg</span>
+      <span class="metric-value {{ 'badge-BEARISH' if data.storage.level_vs_5yr_avg_bcf > 100 else 'badge-BULLISH' if data.storage.level_vs_5yr_avg_bcf < -100 else '' }}">{{ "%+.0f"|format(data.storage.level_vs_5yr_avg_bcf) }} Bcf</span>
+    </div>
 
     {% set hdd_dev = data.hdd.week_dev_from_normal %}
-    <tr>
-      <td>Heating (this week)</td>
-      <td>
-        {% if hdd_dev > 15 %}<span class="text-BULLISH">❄ Colder than normal</span>
-        {% elif hdd_dev < -15 %}<span class="text-BEARISH">Warmer than normal</span>
-        {% else %}<span class="text-NEUTRAL">About normal</span>
-        {% endif %}
-        <span style="color:#666;">({{ hdd_dev|abs }})</span>
-      </td>
-    </tr>
+    <div class="metric-row">
+      <span class="metric-label">
+        {% if hdd_dev > 15 %}<span class="dot dot-BULLISH"></span>{% elif hdd_dev < -15 %}<span class="dot dot-BEARISH"></span>{% else %}<span class="dot dot-NEUTRAL"></span>{% endif %}
+        Heating (this week)
+      </span>
+      <span class="metric-value">
+        {% if hdd_dev > 15 %}<span class="badge-BULLISH">Colder than normal</span>
+        {% elif hdd_dev < -15 %}<span class="badge-BEARISH">Warmer than normal</span>
+        {% else %}<span class="badge-NEUTRAL">About normal</span>
+        {% endif %} <span class="dim-num">({{ hdd_dev|abs }})</span>
+      </span>
+    </div>
 
     {% set cdd_dev = data.cdd.week_dev_from_normal %}
-    <tr>
-      <td>Cooling (this week) <span style="color:#666; font-weight:normal;">½</span></td>
-      <td>
-        {% if cdd_dev > 15 %}<span class="text-BULLISH">☀ Hotter than normal</span>
-        {% elif cdd_dev < -15 %}<span class="text-BEARISH">Cooler than normal</span>
-        {% else %}<span class="text-NEUTRAL">About normal</span>
-        {% endif %}
-        <span style="color:#666;">({{ cdd_dev|abs }})</span>
-      </td>
-    </tr>
+    <div class="metric-row">
+      <span class="metric-label">
+        {% if cdd_dev > 15 %}<span class="dot dot-BULLISH"></span>{% elif cdd_dev < -15 %}<span class="dot dot-BEARISH"></span>{% else %}<span class="dot dot-NEUTRAL"></span>{% endif %}
+        Cooling (this week) <span class="half-tag">½</span>
+      </span>
+      <span class="metric-value">
+        {% if cdd_dev > 15 %}<span class="badge-BULLISH">Hotter than normal</span>
+        {% elif cdd_dev < -15 %}<span class="badge-BEARISH">Cooler than normal</span>
+        {% else %}<span class="badge-NEUTRAL">About normal</span>
+        {% endif %} <span class="dim-num">({{ cdd_dev|abs }})</span>
+      </span>
+    </div>
 
     {% set hdd_f_dev = data.hdd_forecast.week_dev_from_normal %}
-    <tr>
-      <td>Heating (next week)</td>
-      <td>
-        {% if hdd_f_dev > 15 %}<span class="text-BULLISH">❄ Colder expected</span>
-        {% elif hdd_f_dev < -15 %}<span class="text-BEARISH">Warmer expected</span>
-        {% else %}<span class="text-NEUTRAL">About normal</span>
-        {% endif %}
-        <span style="color:#666;">({{ hdd_f_dev|abs }})</span>
-      </td>
-    </tr>
+    <div class="metric-row">
+      <span class="metric-label">
+        {% if hdd_f_dev > 15 %}<span class="dot dot-BULLISH"></span>{% elif hdd_f_dev < -15 %}<span class="dot dot-BEARISH"></span>{% else %}<span class="dot dot-NEUTRAL"></span>{% endif %}
+        Heating (next week)
+      </span>
+      <span class="metric-value">
+        {% if hdd_f_dev > 15 %}<span class="badge-BULLISH">Colder expected</span>
+        {% elif hdd_f_dev < -15 %}<span class="badge-BEARISH">Warmer expected</span>
+        {% else %}<span class="badge-NEUTRAL">About normal</span>
+        {% endif %} <span class="dim-num">({{ hdd_f_dev|abs }})</span>
+      </span>
+    </div>
 
     {% set cdd_f_dev = data.cdd_forecast.week_dev_from_normal %}
-    <tr>
-      <td>Cooling (next week) <span style="color:#666; font-weight:normal;">½</span></td>
-      <td>
-        {% if cdd_f_dev > 15 %}<span class="text-BULLISH">☀ Hotter expected</span>
-        {% elif cdd_f_dev < -15 %}<span class="text-BEARISH">Cooler expected</span>
-        {% else %}<span class="text-NEUTRAL">About normal</span>
-        {% endif %}
-        <span style="color:#666;">({{ cdd_f_dev|abs }})</span>
-      </td>
-    </tr>
-  </table>
-  <div style="color:#666; font-size:12px; margin-top:6px;">½ = counts half as much (cooling affects gas demand indirectly, via electricity)</div>
+    <div class="metric-row">
+      <span class="metric-label">
+        {% if cdd_f_dev > 15 %}<span class="dot dot-BULLISH"></span>{% elif cdd_f_dev < -15 %}<span class="dot dot-BEARISH"></span>{% else %}<span class="dot dot-NEUTRAL"></span>{% endif %}
+        Cooling (next week) <span class="half-tag">½</span>
+      </span>
+      <span class="metric-value">
+        {% if cdd_f_dev > 15 %}<span class="badge-BULLISH">Hotter expected</span>
+        {% elif cdd_f_dev < -15 %}<span class="badge-BEARISH">Cooler expected</span>
+        {% else %}<span class="badge-NEUTRAL">About normal</span>
+        {% endif %} <span class="dim-num">({{ cdd_f_dev|abs }})</span>
+      </span>
+    </div>
 
-  <div class="reasons">
-    <strong>Why:</strong>
-    <ul>
-      {% for reason in data.reasons %}
-      <li>{{ reason }}</li>
-      {% endfor %}
-    </ul>
+    <div class="weight-note">½ = counts half as much (cooling affects gas demand indirectly, via electricity)</div>
+  </div>
+
+  <div class="section-title">Why</div>
+  <div class="panel">
+    {% for reason in data.reasons %}
+    <div class="log-line">{{ reason }}</div>
+    {% endfor %}
   </div>
 
   {% if comparison_table %}
-  <div style="margin-top:32px;">
-    <strong>Bias vs. actual price, week by week</strong>
+  <div class="section-title">Bias vs. actual price, week by week</div>
+  <div class="panel table-wrap">
     <table>
       <tr><th>Week of</th><th>Indication</th><th>Price change (following week)</th></tr>
       {% for row in comparison_table %}
       <tr>
-        <td>{{ row.period }}</td>
-        <td class="text-{{ row.bias }}" style="font-weight:bold;">{{ row.bias }}</td>
+        <td class="num">{{ row.period }}</td>
+        <td class="badge-{{ row.bias }}" style="font-weight: 600;">{{ row.bias }}</td>
         {% if row.change %}
-        <td>
-          {{ "%+.2f"|format(row.change.dollar_change) }} ({{ "%+.1f"|format(row.change.pct_change) }}%)
-        </td>
+        <td class="num">{{ "%+.2f"|format(row.change.dollar_change) }} <span class="dim-num">({{ "%+.1f"|format(row.change.pct_change) }}%)</span></td>
         {% else %}
-        <td style="color:#888;">Pending — not enough time has passed yet</td>
+        <td class="pending">Pending — not enough time has passed yet</td>
         {% endif %}
       </tr>
       {% endfor %}
@@ -161,11 +359,10 @@
   {% endif %}
 
   <div class="meta">
-    <a class="refresh-link" href="/?refresh=1">Force refresh now</a> &middot;
-    Data auto-refreshes every 6 hours.
+    <a class="refresh-link" href="/?refresh=1">Force refresh now</a> &nbsp;·&nbsp; Auto-refreshes every 6 hours
   </div>
   {% else %}
-  <p>No data available yet, and the initial fetch failed. Check that EIA_API_KEY is set correctly and try refreshing.</p>
+  <div class="panel">No data available yet, and the initial fetch failed. Check that EIA_API_KEY is set correctly and try refreshing.</div>
   {% endif %}
 
   <div class="caveat">
@@ -176,5 +373,7 @@
     standalone trade trigger. The bias-vs-price table only started tracking
     from when this dashboard first went live — it has no retroactive history.
   </div>
+
+</div>
 </body>
 </html>
