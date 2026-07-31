@@ -52,7 +52,8 @@ Otherwise -> NEUTRAL / mixed
 from natgas import eia_client, weather_client
 
 STORAGE_THRESHOLD_BCF = 100
-DEGREE_DAY_THRESHOLD = 15  # deviation from normal, in degree-days for the week
+DEGREE_DAY_THRESHOLD = 15  # deviation from normal, in degree-days for the week - used for routine scoring
+ALERT_THRESHOLD = 30  # a higher bar reserved for a standalone "extreme weather" alert box
 CDD_WEIGHT = 0.5  # cooling degree days count for half a heating degree day's weight
 BULLISH_SCORE_THRESHOLD = 2.5
 BEARISH_SCORE_THRESHOLD = -2.5
@@ -88,6 +89,29 @@ def _cdd_score(cdd, label="this week"):
         return 0, f"Cooling degree days ({label}) {dev:+d} vs normal -> neutral"
 
 
+def _weather_alerts(hdd_forecast, cdd_forecast):
+    """
+    Flags NEXT WEEK's forecast when it's genuinely extreme (beyond
+    ALERT_THRESHOLD), not just routinely above/below normal. Returns a
+    list of short alert strings - empty if nothing stands out.
+    """
+    alerts = []
+    hdd_dev = hdd_forecast["week_dev_from_normal"]
+    cdd_dev = cdd_forecast["week_dev_from_normal"]
+
+    if hdd_dev > ALERT_THRESHOLD:
+        alerts.append(f"❄ Cold snap expected next week ({hdd_dev:+d} heating degree-days vs normal) — likely to boost heating demand")
+    elif hdd_dev < -ALERT_THRESHOLD:
+        alerts.append(f"Unusually mild weather expected next week ({hdd_dev:+d} heating degree-days vs normal) — likely to reduce heating demand")
+
+    if cdd_dev > ALERT_THRESHOLD:
+        alerts.append(f"🔥 Intense heat expected next week ({cdd_dev:+d} cooling degree-days vs normal) — likely to boost cooling-driven demand")
+    elif cdd_dev < -ALERT_THRESHOLD:
+        alerts.append(f"Unusually cool weather expected next week ({cdd_dev:+d} cooling degree-days vs normal) — likely to reduce cooling-driven demand")
+
+    return alerts
+
+
 def get_fundamental_bias():
     """
     Fetches fresh storage + current-week weather + next-week forecast data
@@ -96,6 +120,7 @@ def get_fundamental_bias():
             "bias": "BULLISH" | "BEARISH" | "NEUTRAL",
             "score": float,  # e.g. -4.0 to +4.0, in 0.5 increments due to CDD weighting
             "reasons": [str, ...],
+            "alerts": [str, ...],  # empty unless next week's forecast is genuinely extreme
             "storage": {...},
             "hdd": {...},
             "cdd": {...},
@@ -123,10 +148,13 @@ def get_fundamental_bias():
     else:
         bias = "NEUTRAL"
 
+    alerts = _weather_alerts(hdd_forecast, cdd_forecast)
+
     return {
         "bias": bias,
         "score": total,
         "reasons": [s_reason, h_reason, c_reason, hf_reason, cf_reason],
+        "alerts": alerts,
         "storage": storage,
         "hdd": hdd,
         "cdd": cdd,
