@@ -68,7 +68,6 @@ CDD_WEIGHT = 0.5  # cooling degree days count for half a heating degree day's we
 # The fix is to judge the score against what was ACHIEVABLE that week rather
 # than a fixed number: components with no degree days to speak of are dropped
 # from both the score and the maximum, and the bias is called on the fraction.
-LIVE_MIN_DEGREE_DAYS = 10
 BIAS_FRACTION = 0.6  # share of the week's achievable range needed to call a side
 
 
@@ -103,14 +102,23 @@ def _cdd_score(cdd, label="this week"):
 
 
 def _is_live(degree_days):
-    """Could this component have moved the score at all this week?
+    """Could this component have fired in EITHER direction this week?
 
-    Judged on the absolute degree-day total, not the deviation: a week with
-    ~0 cooling degree days cannot produce a meaningful CDD deviation, so
-    counting it as a neutral vote would quietly drag the score toward zero
-    and inflate the denominator it is measured against.
+    Degree days floor at zero, so a component can only go DEGREE_DAY_THRESHOLD
+    below normal if the normal is at least that large. In late November the
+    cooling normal is ~10, so CDD can run hot but is structurally incapable of
+    reading bearish -- it can never be 15 below a normal of 10. Letting such a
+    component occupy a full slot in the denominator dilutes the components
+    that can actually move, which is what kept a week with both heating
+    readings bearish (-2.0 of an inflated 3.5) sitting at NEUTRAL.
+
+    Normal is recovered as total minus deviation; a component counts only when
+    that normal leaves room to move either way.
     """
-    return (degree_days.get("week_total") or 0) >= LIVE_MIN_DEGREE_DAYS
+    total = degree_days.get("week_total") or 0
+    dev = degree_days.get("week_dev_from_normal") or 0
+    normal = total - dev
+    return normal >= DEGREE_DAY_THRESHOLD
 
 
 def _weather_alerts(hdd_forecast, cdd_forecast):
