@@ -55,8 +55,21 @@ STORAGE_THRESHOLD_BCF = 100
 DEGREE_DAY_THRESHOLD = 15  # deviation from normal, in degree-days for the week - used for routine scoring
 ALERT_THRESHOLD = 30  # a higher bar reserved for a standalone "extreme weather" alert box
 CDD_WEIGHT = 0.5  # cooling degree days count for half a heating degree day's weight
-BULLISH_SCORE_THRESHOLD = 2.5
-BEARISH_SCORE_THRESHOLD = -2.5
+# A degree-day component can only deviate meaningfully from normal if there
+# are degree days to begin with. In January there is essentially no cooling
+# demand, so CDD sits at ~0 every week and can never fire; in July the same is
+# true of HDD. Scoring those dormant components against a FIXED +/-2.5
+# threshold made the bias mathematically unreachable in summer: with both HDD
+# components stuck at 0, the largest attainable |score| is
+# 1.0 (storage) + 0.5 + 0.5 = 2.0, which is below 2.5. Summer could never be
+# anything but NEUTRAL. Winter was merely very hard: it needed storage AND
+# both HDD readings aligned, and storage only fires beyond +/-100 Bcf.
+#
+# The fix is to judge the score against what was ACHIEVABLE that week rather
+# than a fixed number: components with no degree days to speak of are dropped
+# from both the score and the maximum, and the bias is called on the fraction.
+LIVE_MIN_DEGREE_DAYS = 10
+BIAS_FRACTION = 0.6  # share of the week's achievable range needed to call a side
 
 
 def _storage_score(storage):
@@ -87,6 +100,17 @@ def _cdd_score(cdd, label="this week"):
         return -CDD_WEIGHT, f"Cooling degree days ({label}) {dev:+d} vs normal (cooler than normal, lowers electricity demand for AC) -> mildly bearish"
     else:
         return 0, f"Cooling degree days ({label}) {dev:+d} vs normal -> neutral"
+
+
+def _is_live(degree_days):
+    """Could this component have moved the score at all this week?
+
+    Judged on the absolute degree-day total, not the deviation: a week with
+    ~0 cooling degree days cannot produce a meaningful CDD deviation, so
+    counting it as a neutral vote would quietly drag the score toward zero
+    and inflate the denominator it is measured against.
+    """
+    return (degree_days.get("week_total") or 0) >= LIVE_MIN_DEGREE_DAYS
 
 
 def _weather_alerts(hdd_forecast, cdd_forecast):
@@ -140,20 +164,43 @@ def get_fundamental_bias():
     hf_score, hf_reason = _hdd_score(hdd_forecast, "next week forecast")
     cf_score, cf_reason = _cdd_score(cdd_forecast, "next week forecast")
 
-    total = s_score + h_score + c_score + hf_score + cf_score
-    if total >= BULLISH_SCORE_THRESHOLD:
+    # (weight, score, reason, live) - storage is always in play; the weather
+    # components only count in the season where they have degree days.
+    components = [
+        (1.0, s_score, s_reason, True),
+        (1.0, h_score, h_reason, _is_live(hdd)),
+        (CDD_WEIGHT, c_score, c_reason, _is_live(cdd)),
+        (1.0, hf_score, hf_reason, _is_live(hdd_forecast)),
+        (CDD_WEIGHT, cf_score, cf_reason, _is_live(cdd_forecast)),
+    ]
+
+    total = sum(score for _, score, _, live in components if live)
+    score_max = sum(weight for weight, _, _, live in components if live)
+    fraction = (total / score_max) if score_max else 0.0
+
+    if fraction >= BIAS_FRACTION:
         bias = "BULLISH"
-    elif total <= BEARISH_SCORE_THRESHOLD:
+    elif fraction <= -BIAS_FRACTION:
         bias = "BEARISH"
     else:
         bias = "NEUTRAL"
+
+    reasons = [reason for _, _, reason, live in components if live]
+    dormant = [reason.split(" (")[0] for _, _, reason, live in components if not live]
+    if dormant:
+        reasons.append(
+            "Out of season this week, so excluded from the score rather than "
+            "counted as a neutral vote: " + ", ".join(sorted(set(dormant)))
+        )
 
     alerts = _weather_alerts(hdd_forecast, cdd_forecast)
 
     return {
         "bias": bias,
         "score": total,
-        "reasons": [s_reason, h_reason, c_reason, hf_reason, cf_reason],
+        "score_max": score_max,
+        "score_fraction": round(fraction, 3),
+        "reasons": reasons,
         "alerts": alerts,
         "storage": storage,
         "hdd": hdd,

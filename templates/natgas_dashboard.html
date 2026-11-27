@@ -238,13 +238,14 @@
   {% endif %}
 
   {% if data %}
-  {% set gauge_pct = ((data.score + 4) / 8 * 100) %}
+  {% set score_max = data.score_max or 4 %}
+  {% set gauge_pct = ((data.score + score_max) / (2 * score_max) * 100) %}
   {% set bearish_pct = ((-2.5 + 4) / 8 * 100) %}
   {% set bullish_pct = ((2.5 + 4) / 8 * 100) %}
   <div class="panel bias-{{ data.bias }}">
     <div class="bias-header">
       <div class="bias-label">{{ data.bias }}</div>
-      <div class="bias-score">SCORE {{ "%+.1f"|format(data.score) }} &nbsp;·&nbsp; RANGE −4.0 TO +4.0</div>
+      <div class="bias-score">SCORE {{ "%+.1f"|format(data.score) }} &nbsp;·&nbsp; RANGE −{{ "%.1f"|format(score_max) }} TO +{{ "%.1f"|format(score_max) }}{% if score_max < 4 %} <span title="Out-of-season components are excluded rather than counted as neutral">(seasonal)</span>{% endif %}</div>
     </div>
     <div class="gauge-track">
       <div class="gauge-zone-line" style="left: {{ bearish_pct }}%;"></div>
